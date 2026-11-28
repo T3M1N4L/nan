@@ -1,6 +1,8 @@
-import { editor, KeyCode, Range } from "monaco-editor/esm/vs/editor/edcore.main.js";
-import "monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js";
+import { editor } from "monaco-editor/esm/vs/editor/edcore.main.js";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
+
+import { setupFind } from "./find.js";
+import { setupMarkdown } from "./markdown.js";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
@@ -87,12 +89,17 @@ const notepad = editor.create(document.getElementById("notepad"), {
   autoClosingBrackets: "languageDefined",
   autoSurround: "languageDefined",
   find: { addExtraSpaceOnTop: false },
+  quickSuggestions: false,
 });
+
+const find = setupFind(notepad);
+setupMarkdown(notepad);
 
 setTimeout(() => loader.classList.add("hidden"), 800);
 
 function loadSlot(slot) {
   if (slot !== currentSlot) {
+    find.close();
     getSlot(currentSlot).viewState = notepad.saveViewState();
     const next = getSlot(slot);
     notepad.setModel(next.model);
@@ -104,43 +111,8 @@ function loadSlot(slot) {
   notepad.focus();
 }
 
-// Monaco handles normal Enter, indentation, and multi-cursor editing.
-notepad.onKeyDown((event) => {
-  if (event.keyCode !== KeyCode.Enter || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
-      event.browserEvent.isComposing || notepad.getSelections().length !== 1) return;
-
-  const selection = notepad.getSelection();
-  if (!selection.isEmpty()) return;
-
-  const { lineNumber, column } = selection.getPosition();
-  const line = notepad.getModel().getLineContent(lineNumber);
-  if (column !== line.length + 1) return;
-
-  const item = /^([\t ]*)([-+*]|\d+[.)])[\t ]+(?:\[([ xX])\](?:[\t ]+|$))?(.*)$/.exec(line);
-  if (!item) return;
-
-  event.preventDefault();
-  event.stopPropagation();
-  const [, indent, marker, checkbox, content] = item;
-  const nextMarker = /^\d/.test(marker)
-    ? `${Number.parseInt(marker, 10) + 1}${marker.at(-1)}`
-    : marker;
-  const text = content.trim() ? `\n${indent}${nextMarker} ${checkbox === undefined ? "" : "[ ] "}` : "";
-  const range = new Range(lineNumber, text ? column : indent.length + 1, lineNumber, column);
-  notepad.pushUndoStop();
-  notepad.executeEdits("markdown-list", [{ range, text }]);
-  notepad.pushUndoStop();
-});
-
 window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.isComposing) return;
-
-  if (event.key.toLowerCase() === "f") {
-    event.preventDefault();
-    event.stopPropagation();
-    notepad.getAction("actions.find").run();
-    return;
-  }
 
   const digit = /^[0-9]$/.test(event.key) ? event.key : /^(?:Digit|Numpad)(\d)$/.exec(event.code)?.[1];
   if (digit === undefined) return;

@@ -25,6 +25,27 @@ const asciiArt = figlet.textSync('> NaN', {
       </div>
     </div>
     <div id="notepad"></div>
+    <section id="find" aria-labelledby="find-title" hidden>
+      <span id="find-title">Find</span>
+      <div class="find-row">
+        <input id="find-query" aria-label="Find" placeholder="Search note" autocomplete="off" spellcheck="false">
+        <output aria-live="polite">0/0</output>
+        <button type="button" data-action="previous" aria-label="Previous match" title="Previous match (Shift+Enter)">↑</button>
+        <button type="button" data-action="next" aria-label="Next match" title="Next match (Enter)">↓</button>
+        <button type="button" data-action="close" aria-label="Close find" title="Close (Esc)">×</button>
+      </div>
+      <div class="find-row">
+        <button type="button" data-action="case" aria-pressed="false">Match case</button>
+        <button type="button" data-action="word" aria-pressed="false">Whole word</button>
+        <button type="button" data-action="regex" aria-pressed="false">Regex</button>
+        <button type="button" data-action="show-replace" aria-controls="replace-row" aria-expanded="false">Replace</button>
+      </div>
+      <div id="replace-row" class="find-row" hidden>
+        <input id="find-replacement" aria-label="Replace with" placeholder="Replace with" autocomplete="off" spellcheck="false">
+        <button type="button" data-action="replace">Replace one</button>
+        <button type="button" data-action="replace-all">Replace all</button>
+      </div>
+    </section>
     <div id="status">Saved</div>
 
     <script>
@@ -102,7 +123,79 @@ const asciiArt = figlet.textSync('> NaN', {
       }
 
       #notepad :global(.find-widget) {
+        display: none;
+      }
+
+      #find {
+        position: fixed;
+        inset: 1rem 1rem auto auto;
+        z-index: 10;
+        box-sizing: border-box;
+        width: min(30rem, calc(100% - 2rem));
+        background: black;
+        border: 1px solid #aaa;
+        padding: .75rem .5rem .5rem;
+      }
+
+      #find-title {
+        position: absolute;
+        top: -.65em;
+        left: .5rem;
+        padding-inline: .5ch;
+        background: black;
+      }
+
+      .find-row:not([hidden]) {
+        display: flex;
+        align-items: center;
+        gap: .25rem;
+        flex-wrap: wrap;
+      }
+
+      .find-row + .find-row {
+        margin-top: .25rem;
+      }
+
+      #find input,
+      #find button {
+        box-sizing: border-box;
+        background: black;
+        color: inherit;
+        border: 1px solid #666;
+        border-radius: 0;
         font: inherit;
+        padding: .35em .5em;
+        min-height: 26px;
+      }
+
+      #find input {
+        flex: 1 1 8ch;
+        min-width: 0;
+      }
+
+      #find button {
+        min-width: 26px;
+        cursor: pointer;
+      }
+
+      #find button:hover {
+        background: #262626;
+      }
+
+      #find :is(input, button):focus-visible {
+        outline: 1px solid white;
+        outline-offset: 1px;
+      }
+
+      #find button[aria-pressed="true"],
+      #find button[aria-expanded="true"] {
+        background: white;
+        color: black;
+      }
+
+      #find output {
+        color: #bbb;
+        padding-inline: .25em;
       }
 
       #status {
