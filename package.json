@@ -11,10 +11,6 @@
   },
   "dependencies": {
     "astro": "^5.0.0",
-    "figlet": "^1.10.0",
     "monaco-editor": "0.55.1"
-  },
-  "devDependencies": {
-    "@types/figlet": "^1.7.0"
   }
 }

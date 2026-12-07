@@ -1,8 +1,9 @@
-import { editor } from "monaco-editor/esm/vs/editor/edcore.main.js";
+import { editor, Selection } from "monaco-editor/esm/vs/editor/edcore.main.js";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
 
 import { setupFind } from "./find.js";
 import { setupMarkdown } from "./markdown.js";
+import { getSavedSlot, getStorageKey, slotShortcut } from "./note-storage.js";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
@@ -27,11 +28,8 @@ editor.defineTheme("nan", {
   },
 });
 
-const loader = document.getElementById("loading");
-const loaderText = document.getElementById("loading-text");
 const status = document.getElementById("status");
 const slots = new Map();
-const getStorageKey = (slot) => slot === 1 ? "simple-note-content" : `simple-note-content-${slot}`;
 
 function getSlot(slot) {
   if (!slots.has(slot)) {
@@ -54,73 +52,76 @@ function showStatus(text) {
   statusTimeout = setTimeout(() => { status.style.opacity = "0"; }, 1000);
 }
 
-const savedSlot = Number(localStorage.getItem("current-slot"));
-let currentSlot = Number.isInteger(savedSlot) && savedSlot >= 1 && savedSlot <= 10 ? savedSlot : 1;
-loaderText.textContent = `Loading Slot ${currentSlot}...`;
+export function startNotepad(focus, [start, end, direction]) {
+  let currentSlot = getSavedSlot();
+  const container = document.getElementById("notepad");
+  const notepad = editor.create(container, {
+    model: getSlot(currentSlot).model,
+    theme: "nan",
+    ariaLabel: "Markdown notepad",
+    placeholder: "Start typing...",
+    automaticLayout: true,
+    fontFamily: "monospace",
+    fontSize: 12,
+    padding: { top: 16, bottom: 16 },
+    lineNumbers: "off",
+    lineDecorationsWidth: 16,
+    lineNumbersMinChars: 0,
+    glyphMargin: false,
+    showFoldingControls: "never",
+    minimap: { enabled: false },
+    overviewRulerLanes: 0,
+    hideCursorInOverviewRuler: true,
+    renderLineHighlight: "none",
+    renderWhitespace: "none",
+    guides: { indentation: false, bracketPairs: false },
+    bracketPairColorization: { enabled: false },
+    matchBrackets: "never",
+    occurrencesHighlight: "off",
+    selectionHighlight: false,
+    links: false,
+    wordWrap: "on",
+    scrollBeyondLastLine: false,
+    stickyScroll: { enabled: false },
+    autoClosingBrackets: "languageDefined",
+    autoSurround: "languageDefined",
+    find: { addExtraSpaceOnTop: false },
+    quickSuggestions: false,
+  });
 
-const notepad = editor.create(document.getElementById("notepad"), {
-  model: getSlot(currentSlot).model,
-  theme: "nan",
-  ariaLabel: "Markdown notepad",
-  placeholder: "Start typing...",
-  automaticLayout: true,
-  fontFamily: "monospace",
-  fontSize: 12,
-  padding: { top: 16, bottom: 16 },
-  lineNumbers: "off",
-  lineDecorationsWidth: 16,
-  lineNumbersMinChars: 0,
-  glyphMargin: false,
-  showFoldingControls: "never",
-  minimap: { enabled: false },
-  overviewRulerLanes: 0,
-  hideCursorInOverviewRuler: true,
-  renderLineHighlight: "none",
-  renderWhitespace: "none",
-  guides: { indentation: false, bracketPairs: false },
-  bracketPairColorization: { enabled: false },
-  matchBrackets: "never",
-  occurrencesHighlight: "off",
-  selectionHighlight: false,
-  links: false,
-  wordWrap: "on",
-  scrollBeyondLastLine: false,
-  stickyScroll: { enabled: false },
-  autoClosingBrackets: "languageDefined",
-  autoSurround: "languageDefined",
-  find: { addExtraSpaceOnTop: false },
-  quickSuggestions: false,
-});
+  const find = setupFind(notepad);
+  setupMarkdown(notepad);
 
-const find = setupFind(notepad);
-setupMarkdown(notepad);
+  const model = notepad.getModel();
+  const anchor = model.getPositionAt(direction === "backward" ? end : start);
+  const cursor = model.getPositionAt(direction === "backward" ? start : end);
+  notepad.setSelection(Selection.fromPositions(anchor, cursor));
+  container.style.visibility = "";
+  if (focus) notepad.focus();
 
-setTimeout(() => loader.classList.add("hidden"), 800);
-
-function loadSlot(slot) {
-  if (slot !== currentSlot) {
-    find.close();
-    getSlot(currentSlot).viewState = notepad.saveViewState();
-    const next = getSlot(slot);
-    notepad.setModel(next.model);
-    notepad.restoreViewState(next.viewState);
-    currentSlot = slot;
-    localStorage.setItem("current-slot", String(slot));
-    showStatus(`Loaded Slot ${slot}`);
+  function loadSlot(slot) {
+    if (slot !== currentSlot) {
+      find.close();
+      getSlot(currentSlot).viewState = notepad.saveViewState();
+      const next = getSlot(slot);
+      notepad.setModel(next.model);
+      notepad.restoreViewState(next.viewState);
+      currentSlot = slot;
+      localStorage.setItem("current-slot", String(slot));
+      showStatus(`Loaded Slot ${slot}`);
+    }
+    notepad.focus();
   }
-  notepad.focus();
-}
 
-window.addEventListener("keydown", (event) => {
-  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.isComposing) return;
+  window.addEventListener("keydown", (event) => {
+    const slot = slotShortcut(event);
+    if (slot === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    loadSlot(slot);
+  }, true);
 
-  const digit = /^[0-9]$/.test(event.key) ? event.key : /^(?:Digit|Numpad)(\d)$/.exec(event.code)?.[1];
-  if (digit === undefined) return;
-  event.preventDefault();
-  event.stopPropagation();
-  loadSlot(Number(digit) || 10);
-}, true);
-
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(console.error);
+  if (import.meta.env.PROD && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(console.error);
+  }
 }
