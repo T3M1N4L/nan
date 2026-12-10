@@ -23,7 +23,9 @@ export default defineConfig({
           hash.update(file).update(await readFile(join(root, file)));
         }
 
-        const urls = files.map((file) => "/" + file.split(sep).map(encodeURIComponent).join("/"));
+        const urls = files.map((file) => file === "index.html"
+          ? "/"
+          : "/" + file.split(sep).map(encodeURIComponent).join("/"));
         await writeFile(worker, source
           .replace("__BUILD_VERSION__", hash.digest("hex").slice(0, 16))
           .replace('["__APP_FILES__"]', JSON.stringify(urls)));

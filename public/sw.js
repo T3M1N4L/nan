@@ -6,6 +6,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll(APP_FILES.map((url) => new Request(url, { cache: "reload" })));
+    await self.skipWaiting();
   })());
 });
 
@@ -24,10 +25,11 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
-  const appFile = request.mode === "navigate" && url.pathname === "/" ? "/index.html" : url.pathname;
+  const appFile = url.pathname;
   if (!APP_FILES.includes(appFile)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    return await cache.match(appFile) ?? fetch(request);
+    const cached = await cache.match(appFile);
+    return cached && !cached.redirected ? cached : fetch(request);
   })());
 });
