@@ -4,6 +4,7 @@ import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
 import { setupFind } from "./find.js";
 import { setupMarkdown } from "./markdown.js";
 import { getSavedSlot, getStorageKey, slotShortcut } from "./note-storage.js";
+import { showSplash } from "./splash.js";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
@@ -101,6 +102,7 @@ export function startNotepad(focus, [start, end, direction]) {
 
   function loadSlot(slot) {
     if (slot !== currentSlot) {
+      showSplash();
       find.close();
       getSlot(currentSlot).viewState = notepad.saveViewState();
       const next = getSlot(slot);

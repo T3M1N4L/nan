@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "NaN - Not-Another-Notepad",
-  "short_name": "NaN",
+  "name": "nan",
+  "short_name": "nan",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

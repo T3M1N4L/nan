@@ -1,4 +1,5 @@
 import { getSavedSlot, getStorageKey, slotShortcut } from "./note-storage.js";
+import { showSplash } from "./splash.js";
 
 const textarea = document.getElementById("quick-note");
 let slot = getSavedSlot();
@@ -18,6 +19,7 @@ function switchSlot(event) {
 
   event.preventDefault();
   event.stopPropagation();
+  if (next !== slot) showSplash();
   slot = next;
   localStorage.setItem("current-slot", String(slot));
   readNote();
